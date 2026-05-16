@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام تسجيل الحضور - QR Code</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, push, set, onValue, remove, get, child } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDpaVNovn_7_ay_WKm7PaqTgRnkzpAGcGE",
+            authDomain: "test33-ab501.firebaseapp.com",
+            databaseURL: "https://test33-ab501-default-rtdb.firebaseio.com",
+            projectId: "test33-ab501",
+            storageBucket: "test33-ab501.firebasestorage.app",
+            messagingSenderId: "539712790457",
+            appId: "1:539712790457:web:5e0736a7aae79985d2e068",
+            measurementId: "G-ZXXCHB5367"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        window.db = db;
+        window.dbFuncs = { ref, push, set, onValue, remove, get, child };
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+        }
+        
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+        }
+        
+        .tab {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            background: #f0f0f0;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        
+        .tab.active {
+            background: #667eea;
+            color: white;
+        }
+        
+        .tab:hover:not(.active) {
+            background: #e0e0e0;
+        }
+        
+        .section {
+            display: none;
+        }
+        
+        .section.active {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #444;
+            font-size: 15px;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+            color: white;
+        }
+        
+        #qrcode {
+            text-align: center;
+            margin: 20px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 15px;
+        }
+        
+        #qrcode img {
+            margin: 0 auto;
+            display: block;
+        }
+        
+        .qr-info {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+            border-right: 4px solid #2196f3;
+        }
+        
+        .attendance-list {
+            margin-top: 20px;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        
+        .attendance-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            border-right: 4px solid #667eea;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s;
+        }
+        
+        .attendance-item:hover {
+            transform: translateX(-5px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .attendance-info h3 {
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .attendance-info p {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .badge {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .badge-morning {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .badge-evening {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+        
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            margin-top: 20px;
+            display: none;
+            animation: slideDown 0.5s;
+        }
+        
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+        }
+        
+        .stat-number {
+            font-size: 32px;
+            font-weight: bold;
+        }
+        
+        .stat-label {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+        
+        .empty-state svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 15px;
+            opacity: 0.3;
+        }
+        
+        .export-btn {
+            background: #28a745;
+            margin-top: 15px;
+        }
+        
+        .time-display {
+            text-align: center;
+            color: #667eea;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+        }
+        
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .sync-status {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            z-index: 1000;
+            transition: all 0.3s;
+        }
+        
+        .sync-online {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .sync-offline {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        /* ====== نمط خاص للطالب (عند فتح من الباركود) ====== */
+        .student-only-mode {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .student-only-mode .student-card {
+            background: white;
+            border-radius: 20px;
+            padding: 40px 30px;
+            width: 100%;
+            max-width: 450px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+        
+        .student-only-mode .student-card h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+        
+        .student-only-mode .student-card .subtitle {
+            margin-bottom: 25px;
+            font-size: 14px;
+        }
+        
+        .student-only-mode .lecture-badge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            text-align: right;
+        }
+        
+        .student-only-mode .lecture-badge strong {
+            display: block;
+            margin-bottom: 5px;
+        }
+        
+        .student-only-mode .form-group {
+            margin-bottom: 18px;
+            text-align: right;
+        }
+        
+        .student-only-mode label {
+            font-size: 14px;
+        }
+        
+        .student-only-mode input, 
+        .student-only-mode select {
+            padding: 14px;
+            font-size: 16px;
+        }
+        
+        .student-only-mode .btn-success {
+            padding: 16px;
+            font-size: 18px;
+            margin-top: 15px;
+        }
+        
+        .student-only-mode .success-message {
+            margin-top: 20px;
+            padding: 20px;
+            font-size: 16px;
+        }
+        
+        .student-only-mode .footer-text {
+            margin-top: 25px;
+            color: #999;
+            font-size: 12px;
+        }
+        
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+            }
+            
+            h1 {
+                font-size: 22px;
+            }
+            
+            .tabs {
+                flex-direction: column;
+            }
+            
+            .student-only-mode .student-card {
+                padding: 30px 20px;
+            }
+        }
+    </style>
+<base target="_blank">
+</head>
+<body>
+    
+    <!-- ====== الوضع العادي (للدكتور) ====== -->
+    <div id="doctorMode">
+        <div class="sync-status sync-online" id="syncStatus">
+            🟢 متصل بقاعدة البيانات
+        </div>
+        
+        <div class="container">
+            <h1>🎓 نظام تسجيل الحضور الذكي</h1>
+            <p class="subtitle">بواسطة QR Code - Firebase Realtime Database</p>
+            
+            <div class="tabs">
+                <button class="tab active" onclick="showSection('doctor')">👨‍⚕️ الدكتور</button>
+                <button class="tab" onclick="showSection('student')">👨‍🎓 الطالب</button>
+                <button class="tab" onclick="showSection('records')">📋 السجلات</button>
+            </div>
+
+            <!-- قسم الدكتور -->
+            <div id="doctor" class="section active">
+                <h2>توليد باركود الحضور</h2>
+                <p style="color: #666; margin-bottom: 20px;">قم بإنشاء باركود جديد للمحاضرة. عندما يقوم الطالب بمسحه، سيظهر له فقط نموذج التسجيل.</p>
+                
+                <div class="form-group">
+                    <label>📚 اسم المادة / المحاضرة</label>
+                    <input type="text" id="lectureName" placeholder="مثال: مبادئ البرمجة">
+                </div>
+                
+                <div class="form-group">
+                    <label>🏫 القسم / المرحلة</label>
+                    <input type="text" id="lectureStage" placeholder="مثال: المرحلة الثالثة - صباحي">
+                </div>
+                
+                <button class="btn btn-primary" onclick="generateQR()">🔳 توليد الباركود</button>
+                
+                <div id="qrcode-section" style="display: none; margin-top: 30px;">
+                    <div id="qrcode"></div>
+                    <div class="qr-info">
+                        <strong>📱 كيفية الاستخدام:</strong><br>
+                        1. اعرض هذا الباركود على الشاشة أو اطبعه<br>
+                        2. يقوم الطالب بمسحه بكاميرا هاتفه<br>
+                        3. يظهر له <strong>فقط</strong> نموذج تسجيل الحضور<br>
+                        4. البيانات تُحفظ في السحابة مباشرة ☁️
+                    </div>
+                    <button class="btn btn-success" onclick="downloadQR()" style="margin-top: 15px;">💾 تحميل الباركود كصورة</button>
+                </div>
+            </div>
+
+            <!-- قسم الطالب (للدكتور فقط - للتجربة) -->
+            <div id="student" class="section">
+                <h2>📝 تسجيل الحضور (وضع تجريبي)</h2>
+                <p style="color: #e74c3c; margin-bottom: 20px; background: #fdeaea; padding: 10px; border-radius: 8px;">
+                    ⚠️ هذا القسم للتجربة فقط. الطالب سيرى واجهة مبسطة عند فتح الباركود.
+                </p>
+                <div class="time-display" id="currentTime"></div>
+                
+                <div id="lecture-info" style="background: #e3f2fd; padding: 15px; border-radius: 10px; margin-bottom: 20px; display: none;">
+                    <strong>📚 المحاضرة:</strong> <span id="lec-name"></span><br>
+                    <strong>🏫 المرحلة:</strong> <span id="lec-stage"></span>
+                </div>
+                
+                <div class="form-group">
+                    <label>👤 الاسم الكامل</label>
+                    <input type="text" id="studentName" placeholder="أدخل اسمك الثلاثي">
+                </div>
+                
+                <div class="form-group">
+                    <label>🎓 المرحلة الدراسية</label>
+                    <select id="studentStage">
+                        <option value="">اختر المرحلة</option>
+                        <option value="الأولى">المرحلة الأولى</option>
+                        <option value="الثانية">المرحلة الثانية</option>
+                        <option value="الثالثة">المرحلة الثالثة</option>
+                        <option value="الرابعة">المرحلة الرابعة</option>
+                        <option value="الخامسة">المرحلة الخامسة</option>
+                        <option value="السادسة">المرحلة السادسة</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>🌅 الفترة</label>
+                    <select id="studentPeriod">
+                        <option value="">اختر الفترة</option>
+                        <option value="صباحي">🌅 صباحي</option>
+                        <option value="مسائي">🌙 مسائي</option>
+                    </select>
+                </div>
+                
+                <button class="btn btn-success" onclick="submitAttendance()" id="submitBtn">✅ تأكيد الحضور</button>
+                
+                <div class="success-message" id="successMsg">
+                    ✅ تم تسجيل حضورك بنجاح!<br>
+                    <small id="successDetails"></small>
+                </div>
+            </div>
+
+            <!-- قسم السجلات -->
+            <div id="records" class="section">
+                <h2>📋 سجلات الحضور</h2>
+                
+                <div class="stats" id="stats">
+                    <div class="stat-card">
+                        <div class="stat-number" id="totalCount">0</div>
+                        <div class="stat-label">إجمالي الحضور</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="morningCount">0</div>
+                        <div class="stat-label">صباحي</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="eveningCount">0</div>
+                        <div class="stat-label">مسائي</div>
+                    </div>
+                </div>
+                
+                <div style="display: flex; gap: 10px;">
+                    <button class="btn btn-danger" onclick="clearAll()" style="flex: 1;">🗑️ مسح السجلات</button>
+                    <button class="btn export-btn" onclick="exportData()" style="flex: 1;">📊 تصدير Excel</button>
+                </div>
+                
+                <div class="loading" id="recordsLoading" style="display: none;">
+                    <div class="spinner"></div>
+                    جاري تحميل السجلات...
+                </div>
+                
+                <div class="attendance-list" id="attendanceList">
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                        </svg>
+                        <p>لا توجد سجلات حضور بعد</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====== وضع الطالب فقط (يظهر عند فتح من الباركود) ====== -->
+    <div id="studentOnlyMode" style="display: none;" class="student-only-mode">
+        <div class="student-card">
+            <h1>🎓 تسجيل الحضور</h1>
+            <p class="subtitle">نظام الحضور الإلكتروني</p>
+            
+            <div class="lecture-badge" id="studentLectureInfo">
+                <strong>📚 المحاضرة:</strong>
+                <span id="studentLecName">جاري التحميل...</span><br>
+                <strong>🏫 المرحلة:</strong>
+                <span id="studentLecStage">جاري التحميل...</span>
+            </div>
+            
+            <div class="form-group">
+                <label>👤 الاسم الكامل</label>
+                <input type="text" id="studentOnlyName" placeholder="أدخل اسمك الثلاثي">
+            </div>
+            
+            <div class="form-group">
+                <label>🎓 المرحلة الدراسية</label>
+                <select id="studentOnlyStage">
+                    <option value="">اختر المرحلة</option>
+                    <option value="الأولى">المرحلة الأولى</option>
+                    <option value="الثانية">المرحلة الثانية</option>
+                    <option value="الثالثة">المرحلة الثالثة</option>
+                    <option value="الرابعة">المرحلة الرابعة</option>
+                    <option value="الخامسة">المرحلة الخامسة</option>
+                    <option value="السادسة">المرحلة السادسة</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label>🌅 الفترة</label>
+                <select id="studentOnlyPeriod">
+                    <option value="">اختر الفترة</option>
+                    <option value="صباحي">🌅 صباحي</option>
+                    <option value="مسائي">🌙 مسائي</option>
+                </select>
+            </div>
+            
+            <button class="btn btn-success" onclick="submitStudentOnly()" id="studentOnlySubmitBtn">✅ تأكيد الحضور</button>
+            
+            <div class="success-message" id="studentOnlySuccess" style="display: none;">
+                ✅ تم تسجيل حضورك بنجاح!<br>
+                <small id="studentOnlySuccessDetails"></small>
+            </div>
+            
+            <p class="footer-text">🔒 البيانات تُحفظ بشكل آمن</p>
+        </div>
+    </div>
+
+    <script>
+        // متغيرات عامة
+        let currentQR = null;
+        let db = null;
+        let dbFuncs = null;
+        let isStudentMode = false;
+        let recordsListener = null;
+
+        // انتظار تحميل Firebase
+        function waitForFirebase() {
+            return new Promise((resolve) => {
+                const check = setInterval(() => {
+                    if (window.db && window.dbFuncs) {
+                        db = window.db;
+                        dbFuncs = window.dbFuncs;
+                        clearInterval(check);
+                        resolve();
+                    }
+                }, 100);
+            });
+        }
+
+        // عرض الوقت الحالي
+        function updateTime() {
+            const now = new Date();
+            const timeStr = now.toLocaleString('ar-IQ', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            const el = document.getElementById('currentTime');
+            if (el) el.textContent = `🕐 ${timeStr}`;
+        }
+        setInterval(updateTime, 1000);
+        updateTime();
+
+        // التحقق من وضع الطالب (عند فتح من الباركود)
+        function checkStudentMode() {
+            const params = new URLSearchParams(window.location.search);
+            const lecture = params.get('lecture');
+            const stage = params.get('stage');
+            
+            if (lecture && stage) {
+                isStudentMode = true;
+                document.getElementById('doctorMode').style.display = 'none';
+                document.getElementById('studentOnlyMode').style.display = 'flex';
+                
+                document.getElementById('studentLecName').textContent = lecture;
+                document.getElementById('studentLecStage').textContent = stage;
+                
+                const stageSelect = document.getElementById('studentOnlyStage');
+                const stageText = stage.toLowerCase();
+                for (let option of stageSelect.options) {
+                    if (stageText.includes(option.value.toLowerCase())) {
+                        stageSelect.value = option.value;
+                        break;
+                    }
+                }
+                
+                return true;
+            }
+            return false;
+        }
+
+        // التنقل بين الأقسام (للدكتور فقط)
+        function showSection(sectionName) {
+            if (isStudentMode) return;
+            
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            
+            document.getElementById(sectionName).classList.add('active');
+            event.target.classList.add('active');
+            
+            if (sectionName === 'records') loadRecordsRealtime();
+        }
+
+        // توليد الباركود
+        function generateQR() {
+            const lectureName = document.getElementById('lectureName').value.trim();
+            const lectureStage = document.getElementById('lectureStage').value.trim();
+            
+            if (!lectureName || !lectureStage) {
+                alert('❌ الرجاء إدخال اسم المادة والمرحلة');
+                return;
+            }
+            
+            const baseUrl = window.location.href.split('?')[0];
+            const params = new URLSearchParams({
+                lecture: lectureName,
+                stage: lectureStage,
+                mode: 'student',
+                t: Date.now()
+            });
+            const qrUrl = `${baseUrl}?${params.toString()}`;
+            
+            const qrContainer = document.getElementById('qrcode');
+            qrContainer.innerHTML = '';
+            
+            currentQR = new QRCode(qrContainer, {
+                text: qrUrl,
+                width: 256,
+                height: 256,
+                colorDark: "#000000",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
+            
+            document.getElementById('qrcode-section').style.display = 'block';
+        }
+
+        // تحميل الباركود كصورة
+        function downloadQR() {
+            const img = document.querySelector('#qrcode img');
+            if (img) {
+                const link = document.createElement('a');
+                link.download = 'attendance-qr.png';
+                link.href = img.src;
+                link.click();
+            }
+        }
+
+        // تسجيل الحضور (وضع الدكتور - للتجربة)
+        async function submitAttendance() {
+            if (!db) {
+                alert('⏳ جاري الاتصال بقاعدة البيانات...');
+                return;
+            }
+
+            const name = document.getElementById('studentName').value.trim();
+            const stage = document.getElementById('studentStage').value;
+            const period = document.getElementById('studentPeriod').value;
+            
+            if (!name || !stage || !period) {
+                alert('❌ الرجاء ملء جميع الحقول');
+                return;
+            }
+            
+            const params = new URLSearchParams(window.location.search);
+            const lectureName = params.get('lecture') || 'غير محدد';
+            const lectureStage = params.get('stage') || 'غير محدد';
+            
+            await saveAttendance(name, stage, period, lectureName, lectureStage, 'successMsg', 'successDetails', 'submitBtn');
+        }
+
+        // تسجيل الحضور (وضع الطالب فقط)
+        async function submitStudentOnly() {
+            if (!db) {
+                alert('⏳ جاري الاتصال... الرجاء الانتظار');
+                return;
+            }
+
+            const name = document.getElementById('studentOnlyName').value.trim();
+            const stage = document.getElementById('studentOnlyStage').value;
+            const period = document.getElementById('studentOnlyPeriod').value;
+            
+            if (!name || !stage || !period) {
+                alert('❌ الرجاء ملء جميع الحقول');
+                return;
+            }
+            
+            const params = new URLSearchParams(window.location.search);
+            const lectureName = params.get('lecture') || 'غير محدد';
+            const lectureStage = params.get('stage') || 'غير محدد';
+            
+            await saveAttendance(name, stage, period, lectureName, lectureStage, 'studentOnlySuccess', 'studentOnlySuccessDetails', 'studentOnlySubmitBtn');
+        }
+
+        // حفظ الحضور في Firebase Realtime Database
+        async function saveAttendance(name, stage, period, lectureName, lectureStage, successId, detailsId, btnId) {
+            const record = {
+                studentName: name,
+                studentStage: stage,
+                period: period,
+                lectureName: lectureName,
+                lectureStage: lectureStage,
+                timestamp: new Date().toISOString(),
+                date: new Date().toLocaleDateString('ar-IQ'),
+                time: new Date().toLocaleTimeString('ar-IQ')
+            };
+            
+            try {
+                const btn = document.getElementById(btnId);
+                btn.disabled = true;
+                btn.textContent = '⏳ جاري الحفظ...';
+                
+                // إنشاء مرجع جديد وكتابة البيانات
+                const newRef = dbFuncs.push(dbFuncs.ref(db, 'attendance'));
+                await dbFuncs.set(newRef, record);
+                
+                const successMsg = document.getElementById(successId);
+                const successDetails = document.getElementById(detailsId);
+                successMsg.style.display = 'block';
+                successDetails.textContent = `${name} - ${stage} - ${period} - ${new Date().toLocaleString('ar-IQ')}`;
+                
+                // إعادة تعيين النموذج
+                if (isStudentMode) {
+                    document.getElementById('studentOnlyName').value = '';
+                    document.getElementById('studentOnlyStage').value = '';
+                    document.getElementById('studentOnlyPeriod').value = '';
+                } else {
+                    document.getElementById('studentName').value = '';
+                    document.getElementById('studentStage').value = '';
+                    document.getElementById('studentPeriod').value = '';
+                }
+                
+                setTimeout(() => {
+                    successMsg.style.display = 'none';
+                }, 5000);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                alert('❌ حدث خطأ أثناء الحفظ: ' + error.message);
+            } finally {
+                const btn = document.getElementById(btnId);
+                btn.disabled = false;
+                btn.textContent = '✅ تأكيد الحضور';
+            }
+        }
+
+        // تحميل السجلات في الوقت الفعلي (Realtime Database)
+        function loadRecordsRealtime() {
+            if (!db || isStudentMode) return;
+            
+            if (recordsListener) {
+                // إزالة المستمع السابق
+                const oldRef = dbFuncs.ref(db, 'attendance');
+                dbFuncs.onValue(oldRef, null);
+            }
+            
+            const loadingEl = document.getElementById('recordsLoading');
+            loadingEl.style.display = 'block';
+            
+            const attendanceRef = dbFuncs.ref(db, 'attendance');
+            
+            recordsListener = dbFuncs.onValue(attendanceRef, (snapshot) => {
+                loadingEl.style.display = 'none';
+                const records = [];
+                
+                snapshot.forEach((childSnapshot) => {
+                    records.push({
+                        id: childSnapshot.key,
+                        ...childSnapshot.val()
+                    });
+                });
+                
+                // ترتيب تنازلي حسب التاريخ
+                records.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                
+                renderRecords(records);
+                updateStats(records);
+            }, (error) => {
+                loadingEl.style.display = 'none';
+                console.error('Error loading records:', error);
+                document.getElementById('syncStatus').className = 'sync-status sync-offline';
+                document.getElementById('syncStatus').textContent = '🔴 خطأ في الاتصال';
+            });
+        }
+
+        // عرض السجلات
+        function renderRecords(records) {
+            const list = document.getElementById('attendanceList');
+            
+            if (records.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                        </svg>
+                        <p>لا توجد سجلات حضور بعد</p>
+                    </div>
+                `;
+            } else {
+                list.innerHTML = records.map(record => `
+                    <div class="attendance-item">
+                        <div class="attendance-info">
+                            <h3>${record.studentName}</h3>
+                            <p>📚 ${record.lectureName} | 🎓 ${record.studentStage} | 🕐 ${record.time} ${record.date}</p>
+                        </div>
+                        <span class="badge badge-${record.period === 'صباحي' ? 'morning' : 'evening'}">
+                            ${record.period === 'صباحي' ? '🌅' : '🌙'} ${record.period}
+                        </span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // تحديث الإحصائيات
+        function updateStats(records) {
+            document.getElementById('totalCount').textContent = records.length;
+            document.getElementById('morningCount').textContent = records.filter(r => r.period === 'صباحي').length;
+            document.getElementById('eveningCount').textContent = records.filter(r => r.period === 'مسائي').length;
+        }
+
+        // مسح جميع السجلات
+        async function clearAll() {
+            if (!db || isStudentMode) {
+                alert('⏳ جاري الاتصال...');
+                return;
+            }
+            
+            if (!confirm('⚠️ هل أنت متأكد من مسح جميع سجلات الحضور؟')) return;
+            
+            try {
+                await dbFuncs.remove(dbFuncs.ref(db, 'attendance'));
+                alert('✅ تم مسح جميع السجلات');
+            } catch (error) {
+                alert('❌ خطأ: ' + error.message);
+            }
+        }
+
+        // تصدير البيانات
+        async function exportData() {
+            if (!db || isStudentMode) {
+                alert('⏳ جاري الاتصال...');
+                return;
+            }
+            
+            try {
+                const snapshot = await dbFuncs.get(dbFuncs.ref(db, 'attendance'));
+                const records = [];
+                
+                snapshot.forEach((childSnapshot) => {
+                    records.push(childSnapshot.val());
+                });
+                
+                // ترتيب تنازلي
+                records.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                
+                if (records.length === 0) {
+                    alert('لا توجد بيانات');
+                    return;
+                }
+                
+                let csv = '\uFEFFالرقم,الاسم,المرحلة,الفترة,المادة,المرحلة_المحاضرة,التاريخ,الوقت\n';
+                
+                records.forEach((record, index) => {
+                    csv += `${index + 1},"${record.studentName}","${record.studentStage}","${record.period}","${record.lectureName}","${record.lectureStage}","${record.date}","${record.time}"\n`;
+                });
+                
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = `attendance_${new Date().toISOString().split('T')[0]}.csv`;
+                link.click();
+            } catch (error) {
+                alert('❌ خطأ: ' + error.message);
+            }
+        }
+
+        // التحقق من الاتصال
+        function updateConnectionStatus() {
+            const status = document.getElementById('syncStatus');
+            if (!status) return;
+            if (navigator.onLine) {
+                status.className = 'sync-status sync-online';
+                status.textContent = '🟢 متصل';
+            } else {
+                status.className = 'sync-status sync-offline';
+                status.textContent = '🔴 غير متصل';
+            }
+        }
+        
+        window.addEventListener('online', updateConnectionStatus);
+        window.addEventListener('offline', updateConnectionStatus);
+
+        // التهيئة
+        waitForFirebase().then(() => {
+            console.log('Firebase Realtime Database connected');
+            updateConnectionStatus();
+        });
+
+        // عند تحميل الصفحة
+        window.onload = function() {
+            checkStudentMode();
+        };
+    </script>
+</body>
+</html>
